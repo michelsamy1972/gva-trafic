@@ -51,7 +51,7 @@ button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 <a href="https://www.flightradar24.com/46.24,6.11/11" target="_blank" rel="noopener" title="Ouvrir Flightradar24 centré sur Genève (votre compte Pro)" style="text-decoration:none"><button tabindex="-1" style="background:#f5b301;color:#111;border-color:#f5b301;font-weight:700">📡 Flightradar24</button></a>
 </header>
 <div id="map"></div>
-<div id="list"><h2>En approche (≤ 15 NM, ≤ 5 500 ft)</h2><div id="items"><div class="none">Recherche du trafic…</div></div></div>
+<div id="list"><div id="items"><div class="none">Recherche du trafic…</div></div></div>
 <script src="leaflet/leaflet.js"></script>
 <script>
 {
@@ -139,6 +139,18 @@ const plane=(c,h)=>L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],
   html:`<svg width="26" height="26" viewBox="-13 -13 26 26" style="transform:rotate(${h||0}deg);filter:drop-shadow(0 0 3px ${c})"><path d="M0-11 2-3 10 1v2L2 1 1.5 7 4 9v1.5L0 9.5-4 10.5V9l2.5-2L-2 1-10 3V1l8-4z" fill="${c}" stroke="#000" stroke-width=".6"/></svg>`});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// Arrivées / départs dans un rayon de 20 km autour de l'aéroport (sous 12 000 ft)
+const ARP=[46.2381,6.1090],RKM=20,CC={arr:'#ffd34d',dep:'#c77dff',gnd:'#8fd3a5'},CL={arr:'ARR',dep:'DEP',gnd:'SOL'};
+function cls(a){const p=xy([a.lat,a.lon]),q=xy(ARP),km=Math.hypot(p[0]-q[0],p[1]-q[1])/1000;if(km>RKM)return null;
+  const gnd=a.alt_baro==='ground',alt=gnd?'sol':(typeof a.alt_baro==='number'?a.alt_baro:(a.alt_geom??null));
+  if(gnd){if(!(a.gs>5)||km>4)return null;return {k:'gnd',km,alt}}
+  if(alt==null||alt>12000)return null;
+  const vr=a.baro_rate??a.geom_rate??0;
+  if(vr>250)return {k:'dep',km,alt};
+  if(vr<-250)return {k:'arr',km,alt};
+  return {k:alt<5000?'arr':'dep',km,alt}}
+L.circle(ARP,{radius:RKM*1000,color:'#ffd34d',weight:1,opacity:.35,fill:false,dashArray:'4 8',interactive:false}).addTo(map);
+
 async function poll(){
   let data=null;
   for(let k=0;k<SRC.length&&!data;k++){
@@ -149,13 +161,14 @@ async function poll(){
     }catch(e){}
   }
   if(!data){st.textContent='⚠️ Aucune source ADS-B joignable (réseau ou pare-feu). Nouvel essai dans 10 s.';return}
-  const seen=new Set(),fin=[];
+  const seen=new Set(),fin=[],arr=[],dep=[];
   for(const a of data){
     const id=a.hex;if(!id)continue;const f=onFinal(a);
-    if(!f&&!showAll){continue}
     if(a.lat==null)continue;
+    const c=cls(a);
+    if(!f&&!c&&!showAll){continue}
     seen.add(id);
-    const cs=(a.flight||a.r||id).trim(),col=f?f.rw.col:'#7d879e',alt=typeof a.alt_baro==='number'?Math.round(a.alt_baro):(a.alt_baro==='ground'?'sol':'');
+    const cs=(a.flight||a.r||id).trim(),col=f?f.rw.col:c?CC[c.k]:'#7d879e',alt=typeof a.alt_baro==='number'?Math.round(a.alt_baro):(a.alt_baro==='ground'?'sol':'');
     let o=AC.get(id);
     const html=`${esc(cs)} <small>${esc(alt)}${alt!=='sol'&&alt!==''?' ft':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${f?' · '+f.d.toFixed(1)+' NM':''}</small>`;
     if(!o){o={m:L.marker([a.lat,a.lon],{icon:plane(col,a.track)}).addTo(map),tr:L.polyline([],{color:col,weight:2,opacity:.6}).addTo(map)};
@@ -163,12 +176,17 @@ async function poll(){
     else{o.m.setLatLng([a.lat,a.lon]);o.m.setIcon(plane(col,a.track));o.m.setTooltipContent(html);o.tr.setStyle({color:col})}
     o.tr.addLatLng([a.lat,a.lon]);const pts=o.tr.getLatLngs();if(pts.length>40)o.tr.setLatLngs(pts.slice(-40));
     if(f)fin.push({id,cs,f,a});
+    else if(c&&(c.k==='arr'))arr.push({id,cs,c,a});
+    else if(c)dep.push({id,cs,c,a});
   }
   for(const [id,o] of AC)if(!seen.has(id)){map.removeLayer(o.m);map.removeLayer(o.tr);AC.delete(id)}
-  fin.sort((x,y)=>x.f.d-y.f.d);
-  items.innerHTML=fin.length?fin.map(({id,cs,f,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${f.rw.col}">${f.rw.id}</span><span class="cs">${esc(cs)}</span><span class="dd">${f.d.toFixed(1)} NM</span>
-    <span class="sub">${Math.round(f.alt)} ft (${f.dev>=0?'+':''}${f.dev} / pente 3°)${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}</span></div>`).join('')
-    :'<div class="none">Aucun avion en approche finale pour le moment.</div>';
+  fin.sort((x,y)=>x.f.d-y.f.d);arr.sort((x,y)=>x.c.km-y.c.km);dep.sort((x,y)=>x.c.km-y.c.km);
+  const row=({id,cs,c,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${CC[c.k]}">${CL[c.k]}</span><span class="cs">${esc(cs)}</span><span class="dd">${c.km.toFixed(1)} km</span>
+    <span class="sub">${c.alt==null?'':c.alt==='sol'?'au sol':Math.round(c.alt)+' ft'}${a.baro_rate&&c.alt!=='sol'?' · '+(a.baro_rate>0?'↑':'↓')+Math.abs(Math.round(a.baro_rate/100)*100)+' ft/min':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}</span></div>`;
+  items.innerHTML=`<h2>Finale ILS (≤ 15 NM)</h2>`+(fin.length?fin.map(({id,cs,f,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${f.rw.col}">${f.rw.id}</span><span class="cs">${esc(cs)}</span><span class="dd">${f.d.toFixed(1)} NM</span>
+    <span class="sub">${Math.round(f.alt)} ft (${f.dev>=0?'+':''}${f.dev} / pente 3°)${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}</span></div>`).join(''):'<div class="none">Aucun avion en finale.</div>')
+    +`<h2>Arrivées (≤ 20 km)</h2>`+(arr.length?arr.map(row).join(''):'<div class="none">Aucune arrivée.</div>')
+    +`<h2>Départs et roulage (≤ 20 km)</h2>`+(dep.length?dep.map(row).join(''):'<div class="none">Aucun départ.</div>');
 }
 items.addEventListener('click',e=>{const d=e.target.closest('.it');if(!d)return;const o=AC.get(d.dataset.id);if(o)map.setView(o.m.getLatLng(),13)});
 const ab=document.getElementById('allb');ab.addEventListener('click',()=>{showAll=!showAll;ab.setAttribute('aria-pressed',showAll);poll()});
