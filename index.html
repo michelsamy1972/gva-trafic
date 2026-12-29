@@ -122,7 +122,7 @@ function onFinal(a){
 
 // Sources ADS-B (essai dans l'ordre, la première qui répond est gardée)
 // Adresse du relais Cloudflare (ex. https://gva-trafic.xxxx.workers.dev). Peut aussi être donnée une fois par ?relais=ADRESSE
-const RELAIS_DEF='';
+const RELAIS_DEF='https://gva-trafic.michelsamy1972.workers.dev/';
 let RELAIS=RELAIS_DEF;
 try{const q=new URLSearchParams(location.search).get('relais');if(q&&/^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/i.test(q)){localStorage.setItem('gvaRelais',q);history.replaceState(null,'',location.pathname)}RELAIS=RELAIS||localStorage.getItem('gvaRelais')||''}catch(e){}
 const SRC=[
