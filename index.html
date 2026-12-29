@@ -113,7 +113,6 @@ const VFR={"ctr":[[46.12525,6.04587],[46.12303,6.04235],[46.12097,6.03862],[46.1
 const VG=L.layerGroup().addTo(map);const VKEEP=new Set(["Bellegarde (Valserhône)", "Coppet", "Divonne-les-Bains", "Ferney-Voltaire", "Genève", "Gex", "Hermance", "Lac Léman", "Meyrin", "Nyon", "Rolle", "Saint-Julien-en-Genevois", "Vernier", "Versoix"]);
 L.polygon(VFR.ctr,{color:'#e0458f',weight:2,dashArray:'10 7',fillColor:'#e0458f',fillOpacity:.07,interactive:false}).addTo(VG);
 L.marker(VFR.ctrlb,{icon:L.divIcon({className:'',html:'<div class="ctrlb">CTR (D) Geneva<br>4000\' · GND</div>',iconSize:[120,34],iconAnchor:[60,17]}),interactive:false}).addTo(VG);
-for(const [n,c] of VFR.vil.filter(v=>VKEEP.has(v[0]))){L.marker(c,{icon:L.divIcon({className:'',html:`<div class="vil">${n}</div>`,iconSize:[0,0],iconAnchor:[0,0]}),interactive:false}).addTo(VG)}
 L.marker(VFR.vor,{icon:L.divIcon({className:'',html:'<div class="vor"><svg width="20" height="20" viewBox="-10 -10 20 20"><polygon points="-8,0 -4,-7 4,-7 8,0 4,7 -4,7" fill="none" stroke="#38bdf8" stroke-width="2"/><circle r="1.6" fill="#38bdf8"/></svg><span>PAS · VOR/DME 116.60</span></div>',iconSize:[20,20],iconAnchor:[10,10]}),interactive:false}).addTo(VG);
 const vb=document.getElementById('vfrb');vb.addEventListener('click',()=>{const on=vb.getAttribute('aria-pressed')!=='true';vb.setAttribute('aria-pressed',on);on?VG.addTo(map):map.removeLayer(VG)});
 
