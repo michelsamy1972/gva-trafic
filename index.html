@@ -170,7 +170,6 @@ function cls(a){const km=kmTo(a);if(km>RKM)return null;
     if(i<0)return null;
     k=i===R.length-1?'arr':i===0?'dep':(a.track!=null&&adiff(a.track,brg(a))<90?'arr':'dep');}
   else{
-    if(ROUTES&&a.flight&&km>40)return null;
     const tow=a.track!=null?adiff(a.track,brg(a)):90;
     if(alt<4000&&km<15)k=vr>200?'dep':'arr';
     else if(vr<-300&&tow<45&&alt<26000&&alt<km*330+6000)k='arr';
