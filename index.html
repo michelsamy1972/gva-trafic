@@ -29,6 +29,12 @@ button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--ac
 .lbl::before{display:none}
 .lbl small{font-weight:500;color:#b8c0d6}
 .nm{color:#9aa6c4;font:600 10px system-ui;text-shadow:0 0 3px #000}
+.fx{white-space:nowrap;font:700 11px/1.25 system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.fx small{display:block;font-weight:500;color:#c9d2e8}
+.fxd{width:10px;height:10px;transform:rotate(45deg);border:2px solid #fff;background:#070a12}
+.ilsbox{background:rgba(7,10,18,.9);border:1px solid;border-radius:6px;padding:3px 7px;font:800 11px system-ui;white-space:nowrap}
+button.r22[aria-pressed=true]{background:var(--r22);border-color:var(--r22)}
+button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 .leaflet-container{background:#070a12}
 @media(max-width:600px){#list{top:auto;bottom:10px;max-height:38vh}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -40,6 +46,8 @@ button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--ac
 <span id="st">Connexion…</span>
 <button id="allb" aria-pressed="false">Tous les avions autour</button>
 <button id="fitb">Recentrer</button>
+<button id="ils22" class="r22" aria-pressed="true" title="Axe ILS 22 et ses repères">✈️ ILS 22</button>
+<button id="ils04" class="r04" aria-pressed="true" title="Axe ILS 04 et ses repères">✈️ ILS 04</button>
 </header>
 <div id="map"></div>
 <div id="list"><h2>En approche (≤ 15 NM, ≤ 5 500 ft)</h2><div id="items"><div class="none">Recherche du trafic…</div></div></div>
@@ -53,8 +61,13 @@ const lat0=46.238,kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
 const xy=p=>[(p[1]-6.109)*kx,(p[0]-lat0)*ky];            // mètres, x est, y nord
 const ll=v=>[v[1]/ky+lat0,v[0]/kx+6.109];
 const unit=b=>{const a=b*Math.PI/180;return[Math.sin(a),Math.cos(a)]};
-const RW=[{id:'22',thr:T22,crs:CRS22,elev:ELEV22,col:getComputedStyle(document.documentElement).getPropertyValue('--r22').trim()},
-          {id:'04',thr:T04,crs:CRS04,elev:ELEV04,col:getComputedStyle(document.documentElement).getPropertyValue('--r04').trim()}];
+const RW=[{id:'22',thr:T22,crs:CRS22,elev:ELEV22,col:getComputedStyle(document.documentElement).getPropertyValue('--r22').trim(),len:19.5,
+           box:'ILS 22 · ISW 108.7 · CRS 223° · GS 3°',
+           fx:[['SAPRE (IF)','D17.7 ISW · 7000 ft · max 210 kt',17.5,1],['GG811','D11.2 ISW · 4930 ft',11.0,-1],['PETAL','D10.3 ISW · 4640 ft',10.1,1],['GG808 (FAP)','D8.3 ISW · 4000 ft',8.1,-1],['D4.0 ISW','GS 2640 ft',3.8,1]]},
+          {id:'04',thr:T04,crs:CRS04,elev:ELEV04,col:getComputedStyle(document.documentElement).getPropertyValue('--r04').trim(),len:18.2,
+           box:'ILS 04 · INE 110.9 · CRS 043° · GS 3°',
+           fx:[['INDIS (IF)','D17.6 INE · 7000 ft · max 220 kt',17.4,1],['BELKA (FAP)','D14.4 INE · 6000 ft',14.2,-1],['VOR PAS','D5.7 INE · GS 3210 ft',5.5,1],['D4.0 INE','GS 2680 ft',3.8,-1]]}];
+// Repères et altitudes repris de la carte ILS de la Carte GVA référence 2022
 
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([46.238,6.109],11);
 L.control.zoom({position:'bottomleft'}).addTo(map);
@@ -68,18 +81,24 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{sub
  L.polyline([ll(a),ll(b)],{color:'#fff',weight:1,dashArray:'6 8',opacity:.7}).addTo(map);}
 
 // Axes d'approche (15 NM) avec repères tous les NM, rampes lumineuses 900 m
+const ILSG={};
 for(const r of RW){
+  const g=L.layerGroup().addTo(map);ILSG[r.id]=g;
   const t=xy(r.thr),o=unit(r.crs+180);
-  const far=[t[0]+o[0]*15*NM,t[1]+o[1]*15*NM];
-  L.polyline([ll(t),ll(far)],{color:r.col,weight:1.5,dashArray:'8 10',opacity:.8}).addTo(map);
+  const far=[t[0]+o[0]*r.len*NM,t[1]+o[1]*r.len*NM];
+  L.polyline([ll(t),ll(far)],{color:r.col,weight:1.5,dashArray:'8 10',opacity:.8}).addTo(g);
   const n=[-o[1],o[0]];
-  for(let k=1;k<=15;k++){const c=[t[0]+o[0]*k*NM,t[1]+o[1]*k*NM],h=k%5?120:260;
-    L.polyline([ll([c[0]-n[0]*h,c[1]-n[1]*h]),ll([c[0]+n[0]*h,c[1]+n[1]*h])],{color:r.col,weight:k%5?1:2,opacity:.8}).addTo(map);
-    if(k%5===0)L.marker(ll([c[0]+n[0]*600,c[1]+n[1]*600]),{icon:L.divIcon({className:'nm',html:k+' NM',iconSize:[40,12]}),interactive:false}).addTo(map);}
-  L.marker(ll([far[0]+o[0]*500,far[1]+o[1]*500]),{icon:L.divIcon({className:'nm',html:'ILS '+r.id,iconSize:[44,12]}),interactive:false}).addTo(map);
-  for(let m=30;m<=900;m+=30)L.circleMarker(ll([t[0]+o[0]*m,t[1]+o[1]*m]),{radius:1.6,color:'#ffd34d',weight:0,fillOpacity:1,interactive:false}).addTo(map);
-  L.polyline([ll([t[0]-n[0]*25,t[1]-n[1]*25]),ll([t[0]+n[0]*25,t[1]+n[1]*25])],{color:'#19e04a',weight:3}).addTo(map);
+  for(let k=1;k<=Math.floor(r.len);k++){const c=[t[0]+o[0]*k*NM,t[1]+o[1]*k*NM],h=k%5?120:260;
+    L.polyline([ll([c[0]-n[0]*h,c[1]-n[1]*h]),ll([c[0]+n[0]*h,c[1]+n[1]*h])],{color:r.col,weight:k%5?1:2,opacity:.8}).addTo(g);
+    if(k%5===0)L.marker(ll([c[0]-n[0]*600,c[1]-n[1]*600]),{icon:L.divIcon({className:'nm',html:k+' NM',iconSize:[40,12]}),interactive:false}).addTo(g);}
+  L.marker(ll([far[0]+o[0]*900,far[1]+o[1]*900]),{icon:L.divIcon({className:'',html:`<div class="ilsbox" style="border-color:${r.col};color:${r.col}">${r.box}</div>`,iconSize:[230,22],iconAnchor:[115,11]}),interactive:false}).addTo(g);
+  for(const [nm,sub,d,side] of r.fx){const c=[t[0]+o[0]*d*NM,t[1]+o[1]*d*NM];
+    L.marker(ll(c),{icon:L.divIcon({className:'',html:'<div class="fxd"></div>',iconSize:[10,10],iconAnchor:[5,5]}),interactive:false}).addTo(g);
+    L.marker(ll(c),{icon:L.divIcon({className:'fx',html:`<div style="text-align:${side>0?'left':'right'}"><span style="color:${r.col}">${nm}</span><small>${sub}</small></div>`,iconSize:[190,30],iconAnchor:side>0?[-12,15]:[202,15]}),interactive:false}).addTo(g);}
+  for(let m=30;m<=900;m+=30)L.circleMarker(ll([t[0]+o[0]*m,t[1]+o[1]*m]),{radius:1.6,color:'#ffd34d',weight:0,fillOpacity:1,interactive:false}).addTo(g);
+  L.polyline([ll([t[0]-n[0]*25,t[1]-n[1]*25]),ll([t[0]+n[0]*25,t[1]+n[1]*25])],{color:'#19e04a',weight:3}).addTo(g);
 }
+for(const id of ['22','04']){const b=document.getElementById('ils'+id);b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);on?ILSG[id].addTo(map):map.removeLayer(ILSG[id])})}
 
 // Analyse d'une position par rapport à un axe
 function onFinal(a){
