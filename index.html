@@ -71,8 +71,8 @@ const RW=[{id:'22',thr:T22,crs:CRS22,elev:ELEV22,col:getComputedStyle(document.d
 
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([46.238,6.109],11);
 L.control.zoom({position:'bottomleft'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,
-  attribution:'© OpenStreetMap, © CARTO · trafic : adsb.lol / airplanes.live / OpenSky (données ADS-B communautaires)'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,
+  attribution:'Fond © Esri, HERE, Garmin, © OpenStreetMap · trafic : adsb.lol / airplanes.live / OpenSky (données ADS-B communautaires)'}).addTo(map);
 
 // Piste
 {const a=xy(E04),b=xy(T22),d=[b[0]-a[0],b[1]-a[1]],L0=Math.hypot(...d),u=[d[0]/L0,d[1]/L0],n=[-u[1],u[0]],w=25;
