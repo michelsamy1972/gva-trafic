@@ -36,6 +36,10 @@ button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--ac
 button.r22[aria-pressed=true]{background:var(--r22);border-color:var(--r22)}
 button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 .leaflet-container{background:#070a12}
+.ctrlb{border:1.5px solid #e0458f;background:rgba(7,10,18,.85);color:#ff8cc0;font:700 11px/1.25 system-ui;padding:2px 6px;border-radius:4px;white-space:nowrap;text-align:center}
+.vfrp{position:relative;width:18px;height:18px}.vfrp b{position:absolute;left:20px;top:0;color:#fff;font:800 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000}
+.vil{transform:translate(-50%,-50%);display:inline-block;background:#fff4b3;color:#111;border:1px solid #444;border-radius:3px;padding:0 4px;font:700 10px/1.4 system-ui;white-space:nowrap;opacity:.85}
+.vor{position:relative;width:20px;height:20px}.vor span{position:absolute;left:22px;top:2px;color:#7dd3fc;font:700 11px system-ui;white-space:nowrap;text-shadow:0 0 3px #000}
 @media(max-width:600px){#list{top:auto;bottom:10px;max-height:38vh}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -48,6 +52,7 @@ button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 <button id="fitb">Recentrer</button>
 <button id="ils22" class="r22" aria-pressed="true" title="Axe ILS 22 et ses repères">✈️ ILS 22</button>
 <button id="ils04" class="r04" aria-pressed="true" title="Axe ILS 04 et ses repères">✈️ ILS 04</button>
+<button id="vfrb" aria-pressed="true" title="CTR Genève, points de report VFR, routes et localités">🗺️ VFR</button>
 <a href="https://www.flightradar24.com/46.24,6.11/11" target="_blank" rel="noopener" title="Ouvrir Flightradar24 centré sur Genève (votre compte Pro)" style="text-decoration:none"><button tabindex="-1" style="background:#f5b301;color:#111;border-color:#f5b301;font-weight:700">📡 Flightradar24</button></a>
 </header>
 <div id="map"></div>
@@ -70,7 +75,7 @@ const RW=[{id:'22',thr:T22,crs:CRS22,elev:ELEV22,col:getComputedStyle(document.d
            fx:[['INDIS (IF)','D17.6 INE · 7000 ft · max 220 kt',17.4,1],['BELKA (FAP)','D14.4 INE · 6000 ft',14.2,-1],['VOR PAS','D5.7 INE · GS 3210 ft',5.5,1],['D4.0 INE','GS 2680 ft',3.8,-1]]}];
 // Repères et altitudes repris de la carte ILS de la Carte GVA référence 2022
 
-const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([46.238,6.109],11);
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([46.238,6.109],10);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,
   attribution:'Fond © Esri, HERE, Garmin, © OpenStreetMap · trafic : adsb.lol / airplanes.live / OpenSky (données ADS-B communautaires)'}).addTo(map);
@@ -101,6 +106,17 @@ for(const r of RW){
 }
 for(const id of ['22','04']){const b=document.getElementById('ils'+id);b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);on?ILSG[id].addTo(map):map.removeLayer(ILSG[id])})}
 
+// Carte VFR : CTR Genève, points de report, routes, localités, VOR PAS (repris de la Carte GVA référence 2022)
+const VFR={"ctr":[[46.12525,6.04587],[46.12303,6.04235],[46.12097,6.03862],[46.1191,6.03471],[46.11741,6.03062],[46.11591,6.02638],[46.11462,6.022],[46.11353,6.01751],[46.11265,6.01293],[46.11199,6.00827],[46.11155,6.00355],[46.11134,5.9988],[46.11134,5.99405],[46.11156,5.98929],[46.11201,5.98458],[46.11267,5.97991],[46.11355,5.97532],[46.11464,5.97081],[46.11594,5.96643],[46.11744,5.96217],[46.11913,5.95807],[46.12101,5.95414],[46.12307,5.95039],[46.1253,5.94685],[46.12769,5.94354],[46.13023,5.94045],[46.1329,5.93762],[46.1357,5.93504],[46.13862,5.93274],[46.14163,5.93073],[46.14473,5.929],[46.1479,5.92758],[46.15113,5.92646],[46.15441,5.92565],[46.15771,5.92516],[46.16103,5.92499],[46.16435,5.92513],[46.16765,5.9256],[46.17092,5.92637],[46.17415,5.92746],[46.17732,5.92885],[46.18042,5.93055],[46.18343,5.93254],[46.18634,5.93481],[46.18914,5.93736],[46.19181,5.94017],[46.19435,5.94324],[46.19673,5.94653],[46.36798,6.19971],[46.3702,6.20323],[46.37226,6.20696],[46.37413,6.21087],[46.37582,6.21496],[46.37732,6.2192],[46.37861,6.22358],[46.3797,6.22807],[46.38058,6.23265],[46.38124,6.23732],[46.38168,6.24203],[46.38189,6.24678],[46.38189,6.25154],[46.38167,6.25629],[46.38122,6.26101],[46.38056,6.26567],[46.37968,6.27027],[46.37859,6.27477],[46.37729,6.27916],[46.37579,6.28341],[46.3741,6.28751],[46.37222,6.29144],[46.37016,6.29519],[46.36793,6.29873],[46.36554,6.30205],[46.363,6.30513],[46.36033,6.30797],[46.35753,6.31054],[46.35461,6.31284],[46.3516,6.31486],[46.3485,6.31658],[46.34533,6.31801],[46.3421,6.31912],[46.33882,6.31993],[46.33552,6.32042],[46.3322,6.32059],[46.32888,6.32045],[46.32558,6.31999],[46.32231,6.31921],[46.31908,6.31813],[46.31591,6.31673],[46.31281,6.31503],[46.3098,6.31304],[46.30689,6.31077],[46.30409,6.30822],[46.30142,6.30541],[46.29888,6.30235],[46.2965,6.29905]],"pts":[["N",[46.35479,6.15236]],["E",[46.34757,6.36313]],["SE",[46.21249,6.17285]],["S",[46.13349,6.10029]],["SW",[46.12243,5.89891]],["W",[46.22824,5.99528]],["NW",[46.2695,6.02383]],["GW",[46.25898,6.05936]],["GE",[46.22586,6.14231]]],"routes":[[[[46.35479,6.15236],[46.2695,6.02383]],"N → NW · MNM 3000' · 7.4 NM"],[[[46.2695,6.02383],[46.22824,5.99528]],"024° · 2.7 NM · MNM 3000'"],[[[46.22824,5.99528],[46.17245,5.89715],[46.12863,5.89729],[46.12243,5.89891]],"W ↔ SW"],[[[46.2695,6.02383],[46.25898,6.05936]],"111° · 1.6 NM"],[[[46.25898,6.05936],[46.24911,6.07851]],""],[[[46.34757,6.36313],[46.21249,6.17285]],"E → SE · 223° · 11 NM · MNM 3000'"],[[[46.21249,6.17285],[46.22586,6.14231]],"299° · 1.5 NM · MNM 3000'"],[[[46.22586,6.14231],[46.23096,6.12409]],""],[[[46.13349,6.10029],[46.21249,6.17285]],"S → SE · 031° · 5.6 NM · MNM 3000'"]],"vil":[["Vernier",[46.21696,6.08509]],["Meyrin",[46.23397,6.08007]],["Satigny",[46.21497,6.0369]],["Aire-la-Ville",[46.19096,6.04292]],["Russin",[46.18696,6.01281]],["Dardagny",[46.19597,5.99474]],["Cartigny",[46.17496,6.01883]],["Avully",[46.16896,5.99574]],["Chancy",[46.14996,5.96963]],["Bernex",[46.17695,6.07504]],["Saint-Julien-en-Genevois",[46.14394,6.08205]],["Viry",[46.11493,6.03788]],["Valleiry",[46.11094,5.97364]],["Vulbens",[46.10794,5.94352]],["Collonges",[46.13896,5.90438]],["Bellegarde (Valserhône)",[46.10796,5.82508]],["Frangy",[46.01892,5.93145]],["Chêne-en-Semine",[46.04994,5.86019]],["Mont Vuache",[46.06993,5.94953]],["Grand-Saconnex",[46.23196,6.12123]],["Ferney-Voltaire",[46.25597,6.10818]],["Bellevue",[46.25597,6.15436]],["Genthod",[46.26697,6.15537]],["Versoix",[46.28397,6.1624]],["Coppet",[46.31598,6.19151]],["Founex",[46.33399,6.19252]],["Nyon",[46.383,6.23972]],["Prangins",[46.396,6.24976]],["Gland",[46.42,6.27084]],["Rolle",[46.45801,6.33911]],["Divonne-les-Bains",[46.357,6.14234]],["Gex",[46.333,6.05802]],["Hermance",[46.30197,6.24471]],["Collonge-Bellerive",[46.25196,6.20053]],["Yvoire",[46.36998,6.32704]],["Genève",[46.20395,6.1433]],["Lac Léman",[46.36998,6.29091]]],"vor":[46.16365,5.99967],"ctrlb":[46.33304,6.29081]};
+const VG=L.layerGroup().addTo(map);
+L.polygon(VFR.ctr,{color:'#e0458f',weight:2,dashArray:'10 7',fillColor:'#e0458f',fillOpacity:.07,interactive:false}).addTo(VG);
+L.marker(VFR.ctrlb,{icon:L.divIcon({className:'',html:'<div class="ctrlb">CTR (D) Geneva<br>4000\' · GND</div>',iconSize:[120,34],iconAnchor:[60,17]}),interactive:false}).addTo(VG);
+for(const [pp,t] of VFR.routes){L.polyline(pp,{color:'#cfd6e6',weight:1.6,opacity:.75,interactive:false}).addTo(VG)}
+for(const [n,c] of VFR.pts){L.marker(c,{icon:L.divIcon({className:'',html:`<div class="vfrp"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#111" stroke="#fff" stroke-width="1.5"/><path d="M9 4l4 8H5z" fill="#fff"/></svg><b>${n}</b></div>`,iconSize:[18,18],iconAnchor:[9,9]}),interactive:false}).addTo(VG)}
+for(const [n,c] of VFR.vil){L.marker(c,{icon:L.divIcon({className:'',html:`<div class="vil">${n}</div>`,iconSize:[0,0],iconAnchor:[0,0]}),interactive:false}).addTo(VG)}
+L.marker(VFR.vor,{icon:L.divIcon({className:'',html:'<div class="vor"><svg width="20" height="20" viewBox="-10 -10 20 20"><polygon points="-8,0 -4,-7 4,-7 8,0 4,7 -4,7" fill="none" stroke="#38bdf8" stroke-width="2"/><circle r="1.6" fill="#38bdf8"/></svg><span>PAS · VOR/DME 116.60</span></div>',iconSize:[20,20],iconAnchor:[10,10]}),interactive:false}).addTo(VG);
+const vb=document.getElementById('vfrb');vb.addEventListener('click',()=>{const on=vb.getAttribute('aria-pressed')!=='true';vb.setAttribute('aria-pressed',on);on?VG.addTo(map):map.removeLayer(VG)});
+
 // Analyse d'une position par rapport à un axe
 function onFinal(a){
   if(a.lat==null||a.lon==null)return null;
@@ -126,31 +142,44 @@ const RELAIS_DEF='https://gva-trafic.michelsamy1972.workers.dev/';
 let RELAIS=RELAIS_DEF;
 try{const q=new URLSearchParams(location.search).get('relais');if(q&&/^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/i.test(q)){localStorage.setItem('gvaRelais',q);history.replaceState(null,'',location.pathname)}RELAIS=RELAIS||localStorage.getItem('gvaRelais')||''}catch(e){}
 const SRC=[
- ...(RELAIS?[{n:'relais Cloudflare',u:RELAIS,p:j=>{if(j.src)SRCN=j.src;return j.ac||[]}}]:[]),
+ ...(RELAIS?[{n:'relais Cloudflare',u:RELAIS.replace(/\/?$/,'/')+'?r=110&routes=1',p:j=>{if(j.src)SRCN=j.src;ROUTES=!!j.routes;return j.ac||[]}}]:[]),
  {n:'adsb.lol',u:'https://api.adsb.lol/v2/point/46.238/6.109/25',p:j=>j.ac||[]},
  {n:'airplanes.live',u:'https://api.airplanes.live/v2/point/46.238/6.109/25',p:j=>j.ac||[]},
  {n:'OpenSky',u:'https://opensky-network.org/api/states/all?lamin=45.95&lomin=5.75&lamax=46.52&lomax=6.47',
   p:j=>(j.states||[]).map(s=>({hex:s[0],flight:(s[1]||'').trim(),lon:s[5],lat:s[6],alt_baro:s[8]?'ground':(s[7]!=null?s[7]*3.28084:null),
      gs:s[9]!=null?s[9]*1.94384:null,track:s[10],baro_rate:s[11]!=null?s[11]*196.85:null}))}
 ];
-let si=0,showAll=false,SRCN='';
+let si=0,showAll=false,SRCN='',ROUTES=false;
 const AC=new Map(),st=document.getElementById('st'),items=document.getElementById('items');
 const plane=(c,h)=>L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],
   html:`<svg width="26" height="26" viewBox="-13 -13 26 26" style="transform:rotate(${h||0}deg);filter:drop-shadow(0 0 3px ${c})"><path d="M0-11 2-3 10 1v2L2 1 1.5 7 4 9v1.5L0 9.5-4 10.5V9l2.5-2L-2 1-10 3V1l8-4z" fill="${c}" stroke="#000" stroke-width=".6"/></svg>`});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Arrivées / départs dans un rayon de 20 km autour de l'aéroport (sous 12 000 ft)
-const ARP=[46.2381,6.1090],RKM=20,CC={arr:'#ffd34d',dep:'#c77dff',gnd:'#8fd3a5'},CL={arr:'ARR',dep:'DEP',gnd:'SOL'};
-function cls(a){const p=xy([a.lat,a.lon]),q=xy(ARP),km=Math.hypot(p[0]-q[0],p[1]-q[1])/1000;if(km>RKM)return null;
+// Vols au départ / à destination de Genève dans un rayon de 200 km
+const ARP=[46.2381,6.1090],RKM=200,CC={arr:'#ffd34d',dep:'#c77dff',gnd:'#8fd3a5'},CL={arr:'ARR',dep:'DEP',gnd:'SOL'};
+const kmTo=(a)=>{const p=xy([a.lat,a.lon]),q=xy(ARP);return Math.hypot(p[0]-q[0],p[1]-q[1])/1000};
+const brg=(a)=>{const p=xy([a.lat,a.lon]),q=xy(ARP);return (Math.atan2(q[0]-p[0],q[1]-p[1])*180/Math.PI+360)%360};
+const adiff=(x,y)=>Math.abs(((x-y)%360+540)%360-180);
+function cls(a){const km=kmTo(a);if(km>RKM)return null;
   const gnd=a.alt_baro==='ground',alt=gnd?'sol':(typeof a.alt_baro==='number'?a.alt_baro:(a.alt_geom??null));
   if(gnd){if(!(a.gs>5)||km>4)return null;return {k:'gnd',km,alt}}
-  if(alt==null||alt>12000)return null;
+  if(alt==null)return null;
   const vr=a.baro_rate??a.geom_rate??0;
-  if(vr>250)return {k:'dep',km,alt};
-  if(vr<-250)return {k:'arr',km,alt};
-  return {k:alt<5000?'arr':'dep',km,alt}}
+  let k=null;
+  if(a.route){const R=String(a.route).toUpperCase().split('-');const i=R.indexOf('GVA');
+    if(i<0)return null;
+    k=i===R.length-1?'arr':i===0?'dep':(a.track!=null&&adiff(a.track,brg(a))<90?'arr':'dep');}
+  else{
+    if(ROUTES&&a.flight&&km>40)return null;
+    const tow=a.track!=null?adiff(a.track,brg(a)):90;
+    if(alt<4000&&km<15)k=vr>200?'dep':'arr';
+    else if(vr<-300&&tow<45&&alt<26000&&alt<km*330+6000)k='arr';
+    else if(vr>300&&tow>135&&alt<26000&&alt<km*420+5000)k='dep';
+    else return null}
+  let eta=null;if(k==='arr'&&a.gs>60){eta=(km*1.25+10)/(a.gs*1.852*(alt>10000?.8:.9))*60}   // estimation : trajet ~25 % plus long que la ligne droite, vitesse qui diminue
+  return {k,km,alt,eta}}
+L.circle(ARP,{radius:20000,color:'#ffd34d',weight:1,opacity:.25,fill:false,dashArray:'2 6',interactive:false}).addTo(map);
 L.circle(ARP,{radius:RKM*1000,color:'#ffd34d',weight:1,opacity:.35,fill:false,dashArray:'4 8',interactive:false}).addTo(map);
-
 async function poll(){
   let data=null;
   for(let k=0;k<SRC.length&&!data;k++){
@@ -170,7 +199,8 @@ async function poll(){
     seen.add(id);
     const cs=(a.flight||a.r||id).trim(),col=f?f.rw.col:c?CC[c.k]:'#7d879e',alt=typeof a.alt_baro==='number'?Math.round(a.alt_baro):(a.alt_baro==='ground'?'sol':'');
     let o=AC.get(id);
-    const html=`${esc(cs)} <small>${esc(alt)}${alt!=='sol'&&alt!==''?' ft':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${f?' · '+f.d.toFixed(1)+' NM':''}</small>`;
+    const eta=f&&a.gs>40?f.d/a.gs*60:(c&&c.eta!=null?c.eta:null);
+    const html=`${esc(cs)}${a.route?' <small>'+esc(String(a.route).replace(/-/g,'→'))+'</small>':''} <small>${esc(alt)}${alt!=='sol'&&alt!==''?' ft':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${f?' · '+f.d.toFixed(1)+' NM':''}${eta!=null?' · 🛬 '+Math.max(1,Math.round(eta))+' min':''}</small>`;
     if(!o){o={m:L.marker([a.lat,a.lon],{icon:plane(col,a.track)}).addTo(map),tr:L.polyline([],{color:col,weight:2,opacity:.6}).addTo(map)};
       o.m.bindTooltip(html,{permanent:true,direction:'right',offset:[12,0],className:'lbl'});AC.set(id,o)}
     else{o.m.setLatLng([a.lat,a.lon]);o.m.setIcon(plane(col,a.track));o.m.setTooltipContent(html);o.tr.setStyle({color:col})}
@@ -180,17 +210,17 @@ async function poll(){
     else if(c)dep.push({id,cs,c,a});
   }
   for(const [id,o] of AC)if(!seen.has(id)){map.removeLayer(o.m);map.removeLayer(o.tr);AC.delete(id)}
-  fin.sort((x,y)=>x.f.d-y.f.d);arr.sort((x,y)=>x.c.km-y.c.km);dep.sort((x,y)=>x.c.km-y.c.km);
-  const row=({id,cs,c,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${CC[c.k]}">${CL[c.k]}</span><span class="cs">${esc(cs)}</span><span class="dd">${c.km.toFixed(1)} km</span>
-    <span class="sub">${c.alt==null?'':c.alt==='sol'?'au sol':Math.round(c.alt)+' ft'}${a.baro_rate&&c.alt!=='sol'?' · '+(a.baro_rate>0?'↑':'↓')+Math.abs(Math.round(a.baro_rate/100)*100)+' ft/min':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}</span></div>`;
+  fin.sort((x,y)=>x.f.d-y.f.d);arr.sort((x,y)=>(x.c.eta??999)-(y.c.eta??999));dep.sort((x,y)=>x.c.km-y.c.km);
+  const row=({id,cs,c,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${CC[c.k]}">${CL[c.k]}</span><span class="cs">${esc(cs)}</span><span class="dd">${c.k==='arr'&&c.eta!=null?'🛬 '+Math.max(1,Math.round(c.eta))+' min':Math.round(c.km)+' km'}</span>
+    <span class="sub">${c.alt==null?'':c.alt==='sol'?'au sol':Math.round(c.alt)+' ft'}${a.baro_rate&&c.alt!=='sol'?' · '+(a.baro_rate>0?'↑':'↓')+Math.abs(Math.round(a.baro_rate/100)*100)+' ft/min':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}${a.route?' · '+esc(String(a.route).replace(/-/g,'→')):''} · ${Math.round(c.km)} km</span></div>`;
   items.innerHTML=`<h2>Finale ILS (≤ 15 NM)</h2>`+(fin.length?fin.map(({id,cs,f,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${f.rw.col}">${f.rw.id}</span><span class="cs">${esc(cs)}</span><span class="dd">${f.d.toFixed(1)} NM</span>
-    <span class="sub">${Math.round(f.alt)} ft (${f.dev>=0?'+':''}${f.dev} / pente 3°)${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}</span></div>`).join(''):'<div class="none">Aucun avion en finale.</div>')
-    +`<h2>Arrivées (≤ 20 km)</h2>`+(arr.length?arr.map(row).join(''):'<div class="none">Aucune arrivée.</div>')
-    +`<h2>Départs et roulage (≤ 20 km)</h2>`+(dep.length?dep.map(row).join(''):'<div class="none">Aucun départ.</div>');
+    <span class="sub">${Math.round(f.alt)} ft (${f.dev>=0?'+':''}${f.dev} / pente 3°)${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.gs>40?' · 🛬 '+Math.max(1,Math.round(f.d/a.gs*60))+' min':''}${a.t?' · '+esc(a.t):''}${a.route?' · '+esc(String(a.route).replace(/-/g,'→')):''}</span></div>`).join(''):'<div class="none">Aucun avion en finale.</div>')
+    +`<h2>Arrivées à Genève (≤ 200 km) · atterrissage dans…</h2>`+(arr.length?arr.map(row).join(''):'<div class="none">Aucune arrivée.</div>')
+    +`<h2>Départs de Genève et roulage (≤ 200 km)</h2>`+(dep.length?dep.map(row).join(''):'<div class="none">Aucun départ.</div>');
 }
 items.addEventListener('click',e=>{const d=e.target.closest('.it');if(!d)return;const o=AC.get(d.dataset.id);if(o)map.setView(o.m.getLatLng(),13)});
 const ab=document.getElementById('allb');ab.addEventListener('click',()=>{showAll=!showAll;ab.setAttribute('aria-pressed',showAll);poll()});
-document.getElementById('fitb').addEventListener('click',()=>map.setView([46.238,6.109],11));
+document.getElementById('fitb').addEventListener('click',()=>map.setView([46.238,6.109],10));
 poll();setInterval(()=>{if(!document.hidden)poll()},6000);
 }
 </script>
