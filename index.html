@@ -121,14 +121,19 @@ function onFinal(a){
 }
 
 // Sources ADS-B (essai dans l'ordre, la première qui répond est gardée)
+// Adresse du relais Cloudflare (ex. https://gva-trafic.xxxx.workers.dev). Peut aussi être donnée une fois par ?relais=ADRESSE
+const RELAIS_DEF='';
+let RELAIS=RELAIS_DEF;
+try{const q=new URLSearchParams(location.search).get('relais');if(q&&/^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/i.test(q)){localStorage.setItem('gvaRelais',q);history.replaceState(null,'',location.pathname)}RELAIS=RELAIS||localStorage.getItem('gvaRelais')||''}catch(e){}
 const SRC=[
+ ...(RELAIS?[{n:'relais Cloudflare',u:RELAIS,p:j=>{if(j.src)SRCN=j.src;return j.ac||[]}}]:[]),
  {n:'adsb.lol',u:'https://api.adsb.lol/v2/point/46.238/6.109/25',p:j=>j.ac||[]},
  {n:'airplanes.live',u:'https://api.airplanes.live/v2/point/46.238/6.109/25',p:j=>j.ac||[]},
  {n:'OpenSky',u:'https://opensky-network.org/api/states/all?lamin=45.95&lomin=5.75&lamax=46.52&lomax=6.47',
   p:j=>(j.states||[]).map(s=>({hex:s[0],flight:(s[1]||'').trim(),lon:s[5],lat:s[6],alt_baro:s[8]?'ground':(s[7]!=null?s[7]*3.28084:null),
      gs:s[9]!=null?s[9]*1.94384:null,track:s[10],baro_rate:s[11]!=null?s[11]*196.85:null}))}
 ];
-let si=0,showAll=false;
+let si=0,showAll=false,SRCN='';
 const AC=new Map(),st=document.getElementById('st'),items=document.getElementById('items');
 const plane=(c,h)=>L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],
   html:`<svg width="26" height="26" viewBox="-13 -13 26 26" style="transform:rotate(${h||0}deg);filter:drop-shadow(0 0 3px ${c})"><path d="M0-11 2-3 10 1v2L2 1 1.5 7 4 9v1.5L0 9.5-4 10.5V9l2.5-2L-2 1-10 3V1l8-4z" fill="${c}" stroke="#000" stroke-width=".6"/></svg>`});
@@ -140,7 +145,7 @@ async function poll(){
     const s=SRC[(si+k)%SRC.length];
     try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
       const r=await fetch(s.u,{signal:ctl.signal,cache:'no-store'});clearTimeout(tm);
-      if(!r.ok)throw 0;data=s.p(await r.json());si=(si+k)%SRC.length;st.innerHTML=`<b>●</b> en direct · ${esc(s.n)} · ${new Date().toLocaleTimeString('fr-CH')}`;
+      if(!r.ok)throw 0;data=s.p(await r.json());si=(si+k)%SRC.length;st.innerHTML=`<b>●</b> en direct · ${esc(s.n)}${SRCN&&s.n.startsWith('relais')?' ('+esc(SRCN)+')':''} · ${new Date().toLocaleTimeString('fr-CH')}`;
     }catch(e){}
   }
   if(!data){st.textContent='⚠️ Aucune source ADS-B joignable (réseau ou pare-feu). Nouvel essai dans 10 s.';return}
