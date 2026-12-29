@@ -36,6 +36,8 @@ button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--ac
 button.r22[aria-pressed=true]{background:var(--r22);border-color:var(--r22)}
 button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 .leaflet-container{background:#070a12}
+#prof{position:fixed;z-index:999;left:60px;bottom:24px;width:min(760px,calc(100vw - 420px));background:rgba(10,14,24,.92);border:1px solid #1c2233;border-radius:12px;padding:6px 8px 4px}#prof[hidden]{display:none}#prof h3{margin:0 0 2px;font:700 12px system-ui;color:#8b93a7}#prof svg{width:100%;height:auto;display:block}@media(max-width:900px){#prof{left:10px;width:calc(100vw - 20px)}}
+
 .ctrlb{border:1.5px solid #e0458f;background:rgba(7,10,18,.85);color:#ff8cc0;font:700 11px/1.25 system-ui;padding:2px 6px;border-radius:4px;white-space:nowrap;text-align:center}
 .vfrp{position:relative;width:18px;height:18px}.vfrp b{position:absolute;left:20px;top:0;color:#fff;font:800 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000}
 .vil{transform:translate(-50%,-50%);display:inline-block;background:#fff4b3;color:#111;border:1px solid #444;border-radius:3px;padding:0 4px;font:700 10px/1.4 system-ui;white-space:nowrap;opacity:.85}
@@ -52,10 +54,10 @@ button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 <button id="fitb">Recentrer</button>
 <button id="ils22" class="r22" aria-pressed="true" title="Axe ILS 22 et ses repères">✈️ ILS 22</button>
 <button id="ils04" class="r04" aria-pressed="true" title="Axe ILS 04 et ses repères">✈️ ILS 04</button>
-<button id="vfrb" aria-pressed="true" title="CTR Genève, points de report VFR, routes et localités">🗺️ VFR</button>
+<button id="profb" aria-pressed="true" title="Coupe verticale des ILS 04 et 22 avec les avions en finale">📈 Profils ILS</button><button id="vfrb" aria-pressed="true" title="CTR Genève, points de report VFR, routes et localités">🗺️ VFR</button>
 <a href="https://www.flightradar24.com/46.24,6.11/11" target="_blank" rel="noopener" title="Ouvrir Flightradar24 centré sur Genève (votre compte Pro)" style="text-decoration:none"><button tabindex="-1" style="background:#f5b301;color:#111;border-color:#f5b301;font-weight:700">📡 Flightradar24</button></a>
 </header>
-<div id="map"></div>
+<div id="prof"><h3>Profils ILS · avions en finale (altitude / distance au seuil)</h3><svg id="profs" viewBox="0 0 900 230"></svg></div><div id="map"></div>
 <div id="list"><div id="items"><div class="none">Recherche du trafic…</div></div></div>
 <script src="leaflet/leaflet.js"></script>
 <script>
@@ -210,7 +212,7 @@ async function poll(){
     else if(c)dep.push({id,cs,c,a});
   }
   for(const [id,o] of AC)if(!seen.has(id)){map.removeLayer(o.m);map.removeLayer(o.tr);AC.delete(id)}
-  fin.sort((x,y)=>x.f.d-y.f.d);arr.sort((x,y)=>(x.c.eta??999)-(y.c.eta??999));dep.sort((x,y)=>x.c.km-y.c.km);
+  fin.sort((x,y)=>x.f.d-y.f.d);try{drawProf(fin)}catch(e){}arr.sort((x,y)=>(x.c.eta??999)-(y.c.eta??999));dep.sort((x,y)=>x.c.km-y.c.km);
   const row=({id,cs,c,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${CC[c.k]}">${CL[c.k]}</span><span class="cs">${esc(cs)}</span><span class="dd">${c.k==='arr'&&c.eta!=null?'🛬 '+Math.max(1,Math.round(c.eta))+' min':Math.round(c.km)+' km'}</span>
     <span class="sub">${c.alt==null?'':c.alt==='sol'?'au sol':Math.round(c.alt)+' ft'}${a.baro_rate&&c.alt!=='sol'?' · '+(a.baro_rate>0?'↑':'↓')+Math.abs(Math.round(a.baro_rate/100)*100)+' ft/min':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${a.t?' · '+esc(a.t):''}${a.route?' · '+esc(String(a.route).replace(/-/g,'→')):''} · ${Math.round(c.km)} km</span></div>`;
   items.innerHTML=`<h2>Finale ILS (≤ 15 NM)</h2>`+(fin.length?fin.map(({id,cs,f,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${f.rw.col}">${f.rw.id}</span><span class="cs">${esc(cs)}</span><span class="dd">${f.d.toFixed(1)} NM</span>
@@ -218,6 +220,27 @@ async function poll(){
     +`<h2>Arrivées à Genève (≤ 200 km) · atterrissage dans…</h2>`+(arr.length?arr.map(row).join(''):'<div class="none">Aucune arrivée.</div>')
     +`<h2>Départs de Genève et roulage (≤ 200 km)</h2>`+(dep.length?dep.map(row).join(''):'<div class="none">Aucun départ.</div>');
 }
+
+// Coupe verticale ILS 04 (gauche) et 22 (droite) – repères de la carte ILS de la Carte GVA
+const PRF={"04":{e:1411,t:50,col:'#ff7a59',fx:[["INDIS",17.4,7000],["BELKA",14.2,6000],["VOR",5.5,3210],["D4.0",3.8,2680]],lvl:[17.4,7000,15.6,6000],lab:"ILS 04 · INE 110.9 · GS 3°"},
+ "22":{e:1365,t:58,col:'#4fc3ff',fx:[["SAPRE",17.5,7000],["GG811",11.0,4930],["PETAL",10.1,4640],["GG808",8.1,4000],["D4.0",3.8,2640]],lvl:null,lab:"ILS 22 · ISW 108.7 · GS 3°"}};
+const PX=d=>450+(d<0?-1:1)*Math.abs(d)*23.5,PY=a=>205-a/7500*185;
+function profBase(){let g='<line x1="10" y1="205" x2="890" y2="205" stroke="#3a4566"/>';
+ for(const [id,R] of Object.entries(PRF)){const sg=id==='04'?-1:1,gs=d=>R.e+R.t+d*318.4;
+  let pts=[];for(let d=0;d<=18;d+=.5){let a=gs(d);if(R.lvl){const[d1,a1,d2,a2]=R.lvl;if(d>=d2)a=a2+(a1-a2)*Math.min(1,(d-d2)/(d1-d2));else a=Math.min(a,a2)}pts.push(PX(sg*d).toFixed(1)+','+PY(a).toFixed(1))}
+  g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${R.col}" stroke-width="3" opacity=".85"/>`;
+  for(const [n,d,a] of R.fx){const x=PX(sg*d);g+=`<line x1="${x}" y1="22" x2="${x}" y2="205" stroke="${R.col}" stroke-dasharray="3 4" opacity=".5"/><text x="${x}" y="16" fill="${R.col}" font-size="11" font-weight="800" text-anchor="middle">${n}</text><text x="${x+(sg<0?4:-4)}" y="${PY(a)-6}" fill="#c9d2e8" font-size="10" text-anchor="${sg<0?'start':'end'}">${a}'</text>`}
+  g+=`<text x="${sg<0?14:886}" y="222" fill="${R.col}" font-size="11" font-weight="700" text-anchor="${sg<0?'start':'end'}">${R.lab}</text>`}
+ g+='<rect x="436" y="201" width="28" height="6" fill="#9aa6c4"/><text x="450" y="222" fill="#9aa6c4" font-size="10" text-anchor="middle">seuils</text>';
+ for(let d=5;d<=15;d+=5){for(const sg of[-1,1]){g+=`<text x="${PX(sg*d)}" y="216" fill="#5a6378" font-size="9" text-anchor="middle">${d} NM</text>`}}
+ return g}
+const PBASE=profBase();
+window.drawProf=function(fin){const el=document.getElementById('profs');if(!el)return;let g=PBASE;
+ for(const {cs,f} of fin){const sg=f.rw.id==='04'?-1:1;if(f.d>18)continue;const x=PX(sg*f.d),y=PY(f.alt);
+  g+=`<circle cx="${x}" cy="${y}" r="5" fill="${f.rw.col}" stroke="#000"/><text x="${x}" y="${y-9}" fill="#fff" font-size="11" font-weight="700" text-anchor="middle" style="paint-order:stroke;stroke:#000;stroke-width:3px">${esc(cs)} ${Math.round(f.alt)}'</text>`}
+ el.innerHTML=g};
+drawProf([]);
+document.getElementById('profb').onclick=e=>{const p=document.getElementById('prof'),on=p.hidden;p.hidden=!on;e.target.setAttribute('aria-pressed',on)};
 items.addEventListener('click',e=>{const d=e.target.closest('.it');if(!d)return;const o=AC.get(d.dataset.id);if(o)map.setView(o.m.getLatLng(),13)});
 const ab=document.getElementById('allb');ab.addEventListener('click',()=>{showAll=!showAll;ab.setAttribute('aria-pressed',showAll);poll()});
 document.getElementById('fitb').addEventListener('click',()=>map.setView([46.238,6.109],10));
