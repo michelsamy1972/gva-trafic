@@ -42,6 +42,16 @@ button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 .vfrp{position:relative;width:18px;height:18px}.vfrp b{position:absolute;left:20px;top:0;color:#fff;font:800 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000}
 .vil{transform:translate(-50%,-50%);display:inline-block;background:#fff4b3;color:#111;border:1px solid #444;border-radius:3px;padding:0 4px;font:700 10px/1.4 system-ui;white-space:nowrap;opacity:.85}
 .vor{position:relative;width:20px;height:20px}.vor span{position:absolute;left:22px;top:2px;color:#7dd3fc;font:700 11px system-ui;white-space:nowrap;text-shadow:0 0 3px #000}
+#wbox{display:flex;gap:6px;align-items:center;background:#151b2b;border:1px solid #2a3350;border-radius:999px;padding:2px 4px 2px 10px}
+#wbox input{font:inherit;font-size:13px;width:150px;background:transparent;border:0;color:var(--ink);outline:none;text-transform:uppercase}
+#wbox input::placeholder{text-transform:none;color:var(--mut)}
+#wst{font-size:12px;color:var(--mut);max-width:360px}
+#wst b{color:var(--acc)}
+#alm{position:fixed;z-index:2000;left:50%;top:70px;transform:translateX(-50%);max-width:calc(100vw - 20px);background:#ffb020;color:#111;border-radius:14px;padding:14px 18px;font:800 18px/1.3 system-ui;box-shadow:0 0 0 4px #000,0 0 30px #ffb020;display:flex;gap:14px;align-items:center}
+#alm[hidden]{display:none}
+#alm button{background:#111;color:#fff;border-color:#111;font-weight:700}
+@keyframes blk{50%{box-shadow:0 0 0 4px #000,0 0 60px #ff3b3b}}#alm{animation:blk 1s infinite}
+.it.wt{outline:2px solid var(--acc)}
 @media(max-width:600px){#list{top:auto;bottom:10px;max-height:38vh}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -56,8 +66,9 @@ button.r04[aria-pressed=true]{background:var(--r04);border-color:var(--r04)}
 <button id="ils04" class="r04" aria-pressed="true" title="Axe ILS 04 et ses repères">✈️ ILS 04</button>
 <button id="profb" aria-pressed="true" title="Coupe verticale des ILS 04 et 22 avec les avions en finale">📈 Profils ILS</button><button id="vfrb" aria-pressed="true" title="CTR Genève, points de report VFR, routes et localités">🗺️ VFR</button>
 <a href="https://www.flightradar24.com/46.24,6.11/11" target="_blank" rel="noopener" title="Ouvrir Flightradar24 centré sur Genève (votre compte Pro)" style="text-decoration:none"><button tabindex="-1" style="background:#f5b301;color:#111;border-color:#f5b301;font-weight:700">📡 Flightradar24</button></a>
+<span id="wbox" title="Vol à surveiller : numéro de vol (LX1234, U21234…), indicatif (SWR1234, EZY12AB…) ou immatriculation (HB-JCA). Plusieurs vols : séparez par une virgule."><span>🔔</span><input id="win" placeholder="Vol à surveiller" autocomplete="off" spellcheck="false"><button id="wtest" title="Tester l'alarme (et autoriser le son)">🔊 Tester</button></span><span id="wst"></span>
 </header>
-<div id="prof"><h3>Profils ILS · avions en finale (altitude / distance au seuil)</h3><svg id="profs" viewBox="0 0 900 230"></svg></div><div id="map"></div>
+<div id="prof"><h3>Profils ILS · avions en finale (altitude / distance au seuil)</h3><svg id="profs" viewBox="0 0 900 230"></svg></div><div id="map"></div><div id="alm" role="alert" hidden><span id="almt"></span><button id="almok">OK</button></div>
 <div id="list"><div id="items"><div class="none">Recherche du trafic…</div></div></div>
 <script src="leaflet/leaflet.js"></script>
 <script>
@@ -178,6 +189,39 @@ function cls(a){const km=kmTo(a);if(km>RKM)return null;
   return {k,km,alt,eta}}
 L.circle(ARP,{radius:20000,color:'#ffd34d',weight:1,opacity:.25,fill:false,dashArray:'2 6',interactive:false}).addTo(map);
 L.circle(ARP,{radius:RKM*1000,color:'#ffd34d',weight:1,opacity:.35,fill:false,dashArray:'4 8',interactive:false}).addTo(map);
+
+// ===== Alarme vol surveillé : entrée dans les 200 km, puis atterrissage estimé dans 25 min et 20 min =====
+const IATA={LX:'SWR',U2:'EZY',DS:'EZS',EC:'EJU',AF:'AFR',BA:'BAW',LH:'DLH',KL:'KLM',EK:'UAE',QR:'QTR',TK:'THY',IB:'IBE',AZ:'ITY',SN:'BEL',OS:'AUA',TP:'TAP',VY:'VLG',W6:'WZZ',W4:'WMT',FR:'RYR',A3:'AEE',EY:'ETD',SK:'SAS',AY:'FIN',LO:'LOT',DL:'DAL',UA:'UAL',AC:'ACA',SV:'SVA',MS:'MSR',ET:'ETH',LG:'LGL',WK:'EDW',BT:'BTI',HV:'TRA',TO:'TVF',PC:'PGT',RJ:'RJA',AT:'RAM',TU:'TAR',AH:'DAH',LY:'ELY',GQ:'SEH',BJ:'LBT',XK:'CCM',EW:'EWG','4U':'GWI',JU:'ASL',OU:'CTN',RO:'ROT',FB:'LZB',PS:'AUI',KM:'KMM',QS:'TVS',OK:'CSA',LM:'LOG',EI:'EIN',TB:'JAF'};
+const WSND=[];let ACTX=null,WLIST=[],WSTATE={};
+const norm=s=>String(s||'').toUpperCase().replace(/[\s-]/g,'');
+function variants(w){const v=new Set([norm(w)]);const m=norm(w).match(/^([A-Z0-9]{2})(\d{1,4}[A-Z]?)$/);if(m&&IATA[m[1]]&&!/^\d+$/.test(m[1])){v.add(IATA[m[1]]+m[2]);v.add(IATA[m[1]]+m[2].replace(/^0+/,''))}else if(m&&IATA[m[1]]){v.add(IATA[m[1]]+m[2])}return v}
+function loadW(){let t='';try{t=localStorage.getItem('gvaWatch')||''}catch(e){}document.getElementById('win').value=t;setW(t,false)}
+function setW(t,save=true){WLIST=String(t).split(/[,;]+/).map(x=>x.trim()).filter(Boolean).map(w=>({w,v:variants(w)}));
+  const keep={};for(const x of WLIST){keep[norm(x.w)]=WSTATE[norm(x.w)]||{}}WSTATE=keep;if(save)try{localStorage.setItem('gvaWatch',t)}catch(e){};wStatus()}
+function matchW(a){const ids=[norm(a.flight),norm(a.r),norm(a.hex)].filter(Boolean);for(const x of WLIST){for(const id of ids)if(x.v.has(id))return x}return null}
+function beep(n=3){try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();if(ACTX.state==='suspended')ACTX.resume();const t0=ACTX.currentTime;
+  for(let i=0;i<n;i++)for(const [f,dt] of [[880,0],[1175,.18]]){const o=ACTX.createOscillator(),g=ACTX.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(ACTX.destination);const t=t0+i*.6+dt;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25,t+.01);g.gain.linearRampToValueAtTime(0,t+.16);o.start(t);o.stop(t+.17)}}catch(e){}}
+function alarm(msg){const b=document.getElementById('alm');document.getElementById('almt').textContent='🔔 '+msg;b.hidden=false;beep(4);try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}
+  try{if('Notification' in window&&Notification.permission==='granted')new Notification('GVA trafic',{body:msg,tag:'gva'+msg})}catch(e){}
+  const o=document.title;let k=0;clearInterval(window.__tt);window.__tt=setInterval(()=>{document.title=(k++%2?'🔔 ':'')+msg;if(k>20){clearInterval(window.__tt);document.title=o}},800)}
+document.getElementById('almok').onclick=()=>{document.getElementById('alm').hidden=true};
+document.getElementById('wtest').onclick=()=>{try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}alarm('Test : l’alarme fonctionne')};
+const win=document.getElementById('win');win.addEventListener('change',()=>setW(win.value));win.addEventListener('keydown',e=>{if(e.key==='Enter'){setW(win.value);win.blur()}});
+function wStatus(){const el=document.getElementById('wst');if(!WLIST.length){el.textContent='';return}
+  el.innerHTML=WLIST.map(x=>{const s=WSTATE[norm(x.w)]||{};return `<b>${esc(x.w.toUpperCase())}</b> ${s.txt?esc(s.txt):'pas encore détecté'}`}).join(' · ')}
+function wCheck(a,c,f){const x=matchW(a);if(!x)return false;const k=norm(x.w),s=WSTATE[k]||(WSTATE[k]={});
+  const km=kmTo(a);let eta=f&&a.gs>40?f.d/a.gs*60:(c&&c.eta!=null?c.eta:null);
+  const alt=typeof a.alt_baro==='number'?a.alt_baro:(a.alt_geom??null);
+  if(eta==null&&a.gs>60&&alt!=null&&a.alt_baro!=='ground'&&km<=RKM){eta=(km*1.25+10)/(a.gs*1.852*(alt>10000?.8:.9))*60}
+  const cs=(a.flight||a.r||a.hex||'').trim(),nm=x.w.toUpperCase()+(cs&&norm(cs)!==norm(x.w)?' ('+cs+')':'');
+  s.seen=Date.now();s.txt=(km<=RKM?Math.round(km)+' km':'hors 200 km')+(eta!=null&&km<=RKM?' · 🛬 ~'+Math.max(1,Math.round(eta))+' min':'')+(a.alt_baro==='ground'?' · au sol':'');
+  if(km<=RKM&&a.alt_baro!=='ground'){
+    if(!s.a200){s.a200=1;alarm(nm+' entre dans les 200 km de Genève ('+Math.round(km)+' km'+(eta!=null?', atterrissage estimé dans ~'+Math.round(eta)+' min':'')+')')}
+    else if(eta!=null&&eta<=25&&!s.a25){s.a25=1;alarm(nm+' : atterrissage estimé dans ~'+Math.max(1,Math.round(eta))+' min (seuil 25 min)')}
+    else if(eta!=null&&eta<=20&&!s.a20){s.a20=1;s.a25=1;alarm(nm+' : atterrissage estimé dans ~'+Math.max(1,Math.round(eta))+' min (seuil 20 min)')}
+  }
+  return true}
+loadW();
 async function poll(){
   let data=null;
   for(let k=0;k<SRC.length&&!data;k++){
@@ -192,10 +236,10 @@ async function poll(){
   for(const a of data){
     const id=a.hex;if(!id)continue;const f=onFinal(a);
     if(a.lat==null)continue;
-    const c=cls(a);
-    if(!f&&!c&&!showAll){continue}
+    const c=cls(a);const wt=WLIST.length?wCheck(a,c,f):false;
+    if(!f&&!c&&!showAll&&!wt){continue}
     seen.add(id);
-    const cs=(a.flight||a.r||id).trim(),col=f?'#00ffff':c?CC[c.k]:'#9aa6c4',alt=typeof a.alt_baro==='number'?Math.round(a.alt_baro):(a.alt_baro==='ground'?'sol':'');
+    const cs=(a.flight||a.r||id).trim(),col=wt?'#ffb020':f?'#00ffff':c?CC[c.k]:'#9aa6c4',alt=typeof a.alt_baro==='number'?Math.round(a.alt_baro):(a.alt_baro==='ground'?'sol':'');
     let o=AC.get(id);
     const eta=f&&a.gs>40?f.d/a.gs*60:(c&&c.eta!=null?c.eta:null);
     const html=`${esc(cs)}${a.route?' <small>'+esc(String(a.route).replace(/-/g,'→'))+'</small>':''} <small>${esc(alt)}${alt!=='sol'&&alt!==''?' ft':''}${a.gs?' · '+Math.round(a.gs)+' kt':''}${f?' · '+f.d.toFixed(1)+' NM':''}${eta!=null?' · 🛬 '+Math.max(1,Math.round(eta))+' min':''}</small>`;
@@ -207,6 +251,7 @@ async function poll(){
     else if(c&&(c.k==='arr'))arr.push({id,cs,c,a});
     else if(c)dep.push({id,cs,c,a});
   }
+  wStatus();
   for(const [id,o] of AC)if(!seen.has(id)){map.removeLayer(o.m);map.removeLayer(o.tr);AC.delete(id)}
   fin.sort((x,y)=>x.f.d-y.f.d);try{drawProf(fin)}catch(e){}arr.sort((x,y)=>(x.c.eta??999)-(y.c.eta??999));dep.sort((x,y)=>x.c.km-y.c.km);
   const row=({id,cs,c,a})=>`<div class="it" data-id="${esc(id)}"><span class="rw" style="background:${CC[c.k]}">${CL[c.k]}</span><span class="cs">${esc(cs)}</span><span class="dd">${c.k==='arr'&&c.eta!=null?'🛬 '+Math.max(1,Math.round(c.eta))+' min':Math.round(c.km)+' km'}</span>
